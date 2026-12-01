@@ -83,7 +83,7 @@ class DetectorService {
   /// Batas tutupan untuk saran keparahan: < 2% sangat rendah,
   /// 2-5% rendah, 5-15% sedang, 15-30% tinggi, >= 30% sangat tinggi.
   /// Angka SEMENTARA, akan dikalibrasi.
-  static const _batasKeparahan = [0.02, 0.05, 0.15, 0.30];
+  static const _batasKeparahan = [0.05, 0.08, 0.15, 0.18];
 
   /// Urutan kelas model. Harus sama dengan data.yaml saat training.
   static const _urutan = [
