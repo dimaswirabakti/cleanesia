@@ -20,7 +20,7 @@
 
 ## Ringkasan
 
-Cleanesia menjadikan warga pesisir sebagai jaringan pelapor terdistribusi untuk memetakan sebaran sampah laut di Indonesia. Warga cukup memotret sampah di pantai, model kecerdasan buatan yang berjalan langsung di ponsel mengenali jenis sampah pada foto tanpa memerlukan koneksi internet. Setiap laporan digabungkan menjadi peta kepadatan per area yang membantu komunitas kebersihan pantai dan pemerintah menentukan lokasi prioritas pembersihan.
+Cleanesia menjadikan warga pesisir sebagai jaringan pelapor terdistribusi untuk memetakan sebaran sampah laut di Indonesia. Warga cukup memotret sampah di pantai, model kecerdasan buatan yang berjalan langsung di ponsel menandai setiap sampah pada foto beserta jenisnya dan menyarankan tingkat keparahan, tanpa memerlukan koneksi internet. Setiap laporan digabungkan menjadi peta kepadatan per area yang membantu komunitas kebersihan pantai dan pemerintah menentukan lokasi prioritas pembersihan.
 
 Data yang terkumpul dapat dipantau melalui **dasbor web** (peta keparahan, tabel laporan, statistik) yang dilengkapi alat moderasi untuk admin, sehingga pengelola dapat menyaring laporan yang tidak layak tanpa merusak peta.
 
@@ -39,8 +39,8 @@ Data yang terkumpul dapat dipantau melalui **dasbor web** (peta keparahan, tabel
 
 ## Fitur Utama
 
-- **Klasifikasi jenis sampah di ponsel (offline mode).** Model TensorFlow Lite mengenali lima jenis sampah secara *multilabel* langsung di perangkat, tanpa mengirim foto ke mana pun dan tanpa koneksi internet.
-- **Estimasi tingkat keparahan.** Pelapor menetapkan tingkat keparahan pada skala lima tingkat, dengan dukungan koreksi hasil deteksi AI (*human-in-the-loop*).
+- **Deteksi objek sampah di ponsel (offline mode).** Model YOLO26n (TensorFlow Lite) menandai setiap sampah dengan kotak dan mengenali lima jenisnya langsung di perangkat, tanpa mengirim foto ke mana pun dan tanpa koneksi internet.
+- **Saran tingkat keparahan otomatis.** AI memilihkan satu dari lima tingkat keparahan berdasarkan persentase foto yang tertutup sampah. Pelapor tetap dapat mengubahnya (*human-in-the-loop*), dan sumber keparahan (AI atau manual) ikut tercatat.
 - **Peta sel keparahan.** Laporan digabung menjadi peta yang menandai keparahan terkini per area, dengan warna yang memudar seiring umur laporan dan penanda abu-abu untuk area yang belum terpantau.
 - **Mode offline.** Laporan yang dibuat tanpa sinyal disimpan di antrean lokal dan tersinkron otomatis begitu perangkat kembali daring.
 - **Riwayat & status sinkronisasi.** Pengguna dapat memantau laporannya sendiri beserta status "Terkirim" atau "Menunggu sinkron".
@@ -53,13 +53,13 @@ Data yang terkumpul dapat dipantau melalui **dasbor web** (peta keparahan, tabel
 
 ## Cara Kerja
 
-Arsitektur Cleanesia memisahkan dua lapisan kerja: klasifikasi yang berjalan di ponsel dan agregasi data yang berjalan di server.
+Arsitektur Cleanesia memisahkan dua lapisan kerja: deteksi yang berjalan di ponsel dan agregasi data yang berjalan di server.
 
 <p align="center">
   <img src="docs/images/arsitektur-cleanesia.png" alt="Arsitektur Cleanesia" width="820"/>
 </p>
 
-1. **Ponsel (offline mode):** foto diambil, model TFLite mengklasifikasi jenis sampah, pengguna mengoreksi dan menetapkan keparahan, lalu laporan masuk ke antrean lokal.
+1. **Ponsel (offline mode):** foto diambil, model TFLite mendeteksi sampah dan menyarankan keparahan, pengguna mengoreksi bila perlu, lalu laporan masuk ke antrean lokal.
 2. **Sinkronisasi:** saat daring, laporan terkirim otomatis ke Firebase.
 3. **Server:** Cloud Firestore menyimpan laporan; Cloud Functions memperbarui data per sel dengan keparahan laporan terbaru; aplikasi membaca data sel yang ringan untuk menampilkan peta.
 4. **Dasbor web:** membaca koleksi yang sama langsung dari Firestore. Semua perubahan oleh admin (menyembunyikan laporan, mengubah peran) hanya lewat Cloud Functions *callable* yang memverifikasi peran admin di server; *Security Rules* melarang penulisan langsung ke laporan dan sel.
@@ -68,31 +68,46 @@ Arsitektur Cleanesia memisahkan dua lapisan kerja: klasifikasi yang berjalan di 
 
 ## Model Kecerdasan Buatan
 
-Model dibangun dengan *transfer learning* dari **MobileNetV3-Small**, dilatih pada gabungan dataset publik **TACO** dan **TrashNet**, lalu dikonversi ke **TensorFlow Lite** dengan kuantisasi *float16*.
+Model deteksi objek **YOLO26n** (Ultralytics) dilatih di Google Colab pada gabungan dataset publik **BePLi v2** (sampah plastik di pantai) dan **TACO**, dengan resolusi masukan 960 piksel, lalu diekspor ke **TensorFlow Lite** (FP32).
 
-- **Kelas (multilabel):** Plastik, Styrofoam, Logam, Kaca, Jaring (*ghost gear*)
-- **Keluaran:** lima nilai keyakinan *sigmoid* yang independen (tidak berjumlah 100%)
-- **Ukuran model:** 1,91 MB
+- **Kelas:** Plastik, Styrofoam, Logam, Kaca, Jaring (*ghost gear*)
+- **Keluaran:** kotak pembatas (*bounding box*) per sampah beserta jenis dan skor keyakinannya; penyaringan (NMS) dilakukan di aplikasi
+- **Ukuran model:** 9,6 MB
+- **Data:** 5.222 foto (train 3.284, val 969, test 969)
 
-### Hasil Pengujian (data validasi)
+### Hasil Pengujian (data test)
 
-| Kelas | Presisi | Recall | F1 |
-|---|:---:|:---:|:---:|
-| Plastik | 0,76 | 0,89 | 0,82 |
-| Kaca | 0,89 | 0,85 | 0,87 |
-| Logam | 0,73 | 0,78 | 0,75 |
-| Styrofoam | 0,40 | 0,27 | 0,32 |
-| Jaring | 0,18 | 0,50 | 0,27 |
-| **Rata-rata makro** | | | **0,61** |
-
-### Kecepatan (iPhone 15)
-
-| Tahap | Waktu rata-rata |
+| Kelas | mAP50 |
 |---|:---:|
-| Inferensi model | ~68 ms |
-| Total per foto (termasuk pra-pemrosesan) | ~249 ms |
+| Plastik | 0,460 |
+| Styrofoam | 0,248 |
+| Logam | 0,261 |
+| Kaca | 0,227 |
+| Jaring | 0,207 |
+| **Semua kelas** | **0,281** |
 
-> Kelas Styrofoam dan Jaring masih lemah karena keterbatasan contoh pada dataset publik. Pengayaan data lapangan direncanakan untuk pengembangan berikutnya. Mekanisme koreksi manual oleh pelapor berperan sebagai penyaring kualitas sekaligus sumber data pelatihan tambahan.
+Presisi 0,371, recall 0,331, mAP50-95 0,173.
+
+### Kecepatan (POCO F1, Snapdragon 845)
+
+| Tahap | Waktu |
+|---|:---:|
+| Pra-pemrosesan | ~340 ms |
+| Total per foto (termasuk pra-pemrosesan) | ~1,1–1,8 detik |
+
+### Saran Tingkat Keparahan
+
+Persentase tutupan dihitung dari luas gabungan kotak deteksi dibagi luas foto. Lima tingkat mengacu pada pembagian *Clean Coast Index* (Alkalay dkk., 2007), dengan batas yang dikalibrasi terhadap penilaian manual:
+
+| Tutupan | Tingkat |
+|---|---|
+| < 5% | Sangat Rendah |
+| 5–8% | Rendah |
+| 8–15% | Sedang |
+| 15–18% | Tinggi |
+| ≥ 18% | Sangat Tinggi |
+
+> Kelas Logam dan Kaca masih memiliki sedikit contoh, dan objek kecil (serpihan) masih sulit dideteksi. Batas keparahan dikalibrasi dari sampel kecil sehingga perlu diuji ulang dengan foto lapangan. Mekanisme koreksi manual oleh pelapor berperan sebagai penyaring kualitas sekaligus sumber data pelatihan tambahan.
 
 ---
 
@@ -129,9 +144,9 @@ Pendekatan ini menghindari bias yang muncul apabila kepadatan dihitung dari bany
 - Sinkronisasi luring melalui *offline persistence* Firestore
 
 **Machine Learning**
-- Python, TensorFlow / Keras
-- MobileNetV3-Small (transfer learning) → TensorFlow Lite (float16)
-- Dataset: TACO, TrashNet
+- Python, Ultralytics, Google Colab (GPU T4)
+- YOLO26n (deteksi objek) → TensorFlow Lite (FP32)
+- Dataset: BePLi v2, TACO
 
 ---
 
@@ -178,6 +193,7 @@ firebase deploy --only functions
 ```
 
 > Catatan: model deteksi objek (`assets/model/model_deteksi_fp32.tflite`, YOLO26n) sudah tertanam di aplikasi, sehingga deteksi sampah berjalan tanpa konfigurasi tambahan.
+
 ### Menjalankan dasbor web
 
 ```bash
@@ -222,7 +238,7 @@ Untuk memasang APK, aktifkan izin *Install from Unknown Sources* pada perangkat 
 ## Struktur Repositori
 
 ```
-lib/                 aplikasi Flutter (fitur, model, klasifikasi TFLite, logika geo)
+lib/                 aplikasi Flutter (fitur, model, deteksi objek TFLite, logika geo)
 functions/           Cloud Functions: agregasiLaporan, setReportHidden, setUserRole
 dashboard/           dasbor web Next.js (lihat dashboard/README.md)
 shared/              geo-fixtures.json: fixture acuan untuk logika grid sel
@@ -248,7 +264,7 @@ cd dashboard && pnpm test:run              # paritas geo (TS) dan palet warna
 
 ## Rencana Pengembangan
 
-- Deteksi objek untuk menggantikan klasifikasi gambar penuh (lokasi dan jumlah objek per foto).
+- Kalibrasi ulang batas keparahan dengan foto lapangan di pantai.
 - Penyimpanan foto laporan di cloud.
 - Pengayaan dataset lapangan, terutama kelas Styrofoam dan Jaring.
 
@@ -275,8 +291,9 @@ Copyright (c) 2026 Nyoman Dimas Wira Bakti, Khayr Nouredine Yunus, dan Rafa Irha
 ## Ucapan Terima Kasih & Kredit Data
 
 - **TACO**: Trash Annotations in Context ([tacodataset.org](http://tacodataset.org))
-- **TrashNet**: Yang & Thung, Stanford ([github.com/garythung/trashnet](https://github.com/garythung/trashnet))
-- **MobileNetV3**: Howard et al., ICCV 2019
+- **BePLi Dataset v2**: Beach Plastic Litter dataset (CC BY-NC-SA 4.0)
+- **Ultralytics YOLO**: [docs.ultralytics.com](https://docs.ultralytics.com)
+- **Clean Coast Index**: Alkalay dkk., Marine Pollution Bulletin, 2007
 - **OpenStreetMap**: kontributor peta ([openstreetmap.org](https://www.openstreetmap.org))
 - Data pesisir Bantul dirujuk dari penelitian Mutaqin dkk. (Jurnal Ilmu Lingkungan, 2025)
 
