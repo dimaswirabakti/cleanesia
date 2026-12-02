@@ -114,6 +114,7 @@ export default function PetaPage() {
             cells={filtered}
             selectedCellId={selected?.cellId ?? null}
             onSelectCell={setSelected}
+            overview
           />
         </div>
 
