@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import '../../core/geo.dart';
 import '../../core/theme.dart';
 import '../../models/report.dart';
@@ -77,12 +78,25 @@ class _S extends State<ReportDetailScreen> {
         reporterId: uid,
         localPhotoPath: draft.localPhotoName,
       );
-      FirebaseFirestore.instance.collection('reports').add(r.toMap());
+      // ID dibuat lebih dulu agar foto bisa diunggah ke reports/{id}.jpg (dibaca dasbor lewat ID).
+      final ref = FirebaseFirestore.instance.collection('reports').doc();
+      ref.set(r.toMap()); // tidak di-await: laporan tetap masuk antrean saat offline
+      _unggahFoto(ref.id, draft.imagePath);
       if (!mounted) return;
       Navigator.pushReplacementNamed(context, '/report/done');
     } finally {
       if (mounted) setState(() => _kirim = false);
     }
+  }
+
+  /// Unggah terpisah dari dokumen laporan; gagal/offline tidak menggagalkan laporan.
+  // shortcut: tanpa antrean ulang, foto tidak terkirim bila koneksi putus lebih dari ~10 menit
+  // atau aplikasi ditutup sebelum selesai; upgrade bila foto harus selalu sampai.
+  void _unggahFoto(String id, String path) {
+    FirebaseStorage.instance
+        .ref('reports/$id.jpg')
+        .putFile(File(path), SettableMetadata(contentType: 'image/jpeg'))
+        .then((_) {}, onError: (_) {});
   }
 
   Widget _stepIndicator() {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ImageOff } from "lucide-react";
 import { useReport } from "@/hooks/useReport";
+import { useReportPhoto } from "@/hooks/useReportPhoto";
 import { SeverityBadge } from "@/components/SeverityBadge";
 import { WASTE_TYPE_LABELS } from "@/lib/types";
 import { useAuth } from "@/components/AuthProvider";
@@ -43,6 +44,9 @@ export default function DetailLaporanPage() {
   const id = params?.id ?? null;
   const { isAdmin } = useAuth();
   const { report, loading, notFound, error, reload } = useReport(id);
+  const visible = !!report && !(report.hidden && !isAdmin);
+  const photo = useReportPhoto(visible ? report.id : null);
+  const photoSrc = report?.thumbnailUrl ?? photo.url;
 
   return (
     <div className='mx-auto max-w-4xl space-y-6 p-6 lg:p-8'>
@@ -93,20 +97,30 @@ export default function DetailLaporanPage() {
               <h2 className='mb-3 text-section font-semibold text-ink'>
                 Foto Laporan
               </h2>
-              {report.thumbnailUrl ? (
+              {photoSrc ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={report.thumbnailUrl}
+                  src={photoSrc}
                   alt='Foto laporan'
                   className='w-full rounded-lg'
                 />
               ) : (
-                <div className='flex aspect-video flex-col items-center justify-center rounded-lg border border-dashed border-border text-muted'>
+                <div className='flex aspect-video flex-col items-center justify-center rounded-lg border border-dashed border-border text-center text-muted'>
                   <ImageOff size={28} />
-                  <span className='mt-2 text-body-sm'>Foto belum tersedia</span>
-                  <span className='text-caption'>
-                    Penyimpanan foto ke cloud belum aktif
+                  <span className='mt-2 text-body-sm'>
+                    {photo.loading
+                      ? "Memuat foto..."
+                      : photo.error
+                        ? "Foto gagal dimuat"
+                        : "Foto belum tersedia"}
                   </span>
+                  {!photo.loading && (
+                    <span className='px-4 text-caption'>
+                      {photo.error
+                        ? "Muat ulang halaman untuk mencoba lagi"
+                        : "Belum diunggah pelapor (mungkin masih offline) atau laporan dibuat sebelum fitur foto"}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
