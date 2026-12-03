@@ -39,16 +39,19 @@ double _freshOpacity(int ageDays) {
   return 0.70 - 0.45 * t;
 }
 
+Color _cellFill(CellAgg agg, DateTime now) {
+  final ageDays = now.difference(agg.latestAt).inDays;
+  return ageDays > kStaleThresholdDays
+      ? AppColors.unmonitored.withValues(alpha: 0.35)
+      : (AppColors.severity[agg.severity] ?? AppColors.severity[3]!)
+            .withValues(alpha: _freshOpacity(ageDays));
+}
+
 List<Polygon> cellPolygons(Map<String, CellAgg> cells) {
   final now = DateTime.now();
   final out = <Polygon>[];
   cells.forEach((id, agg) {
     final b = cellBounds(id);
-    final ageDays = now.difference(agg.latestAt).inDays;
-    final fill = ageDays > kStaleThresholdDays
-        ? AppColors.unmonitored.withValues(alpha: 0.35)
-        : (AppColors.severity[agg.severity] ?? AppColors.severity[3]!)
-              .withValues(alpha: _freshOpacity(ageDays));
     out.add(
       Polygon(
         points: [
@@ -57,13 +60,64 @@ List<Polygon> cellPolygons(Map<String, CellAgg> cells) {
           LatLng(b.latHi, b.lngHi),
           LatLng(b.latLo, b.lngHi),
         ],
-        color: fill,
+        color: _cellFill(agg, now),
         borderColor: Colors.black26,
         borderStrokeWidth: 0.5,
       ),
     );
   });
   return out;
+}
+
+// Kotak sel (~111 m) hanya ±4 px di zoom 12,5 dan ±12 px di zoom 14 (lintang -8°),
+// jadi saat zoom jauh diberi penanda bulat berukuran tetap yang memudar ketika
+// kotak aslinya mulai terlihat. Angkanya sama dengan dasbor web.
+const _overviewPenuhSampaiZoom = 13.0;
+const _overviewHilangDiZoom = 15.0;
+const _overviewRadiusPx = 7.0;
+
+/// Opasitas penanda (0..1) pada level zoom [zoom]; turun linear di antara dua batas.
+double overviewOpacity(double zoom) =>
+    ((_overviewHilangDiZoom - zoom) /
+            (_overviewHilangDiZoom - _overviewPenuhSampaiZoom))
+        .clamp(0.0, 1.0)
+        .toDouble();
+
+List<CircleMarker> overviewCircles(Map<String, CellAgg> cells) {
+  final now = DateTime.now();
+  final out = <CircleMarker>[];
+  cells.forEach((id, agg) {
+    final b = cellBounds(id);
+    final fill = _cellFill(agg, now);
+    // lebih pekat dari kotak karena penandanya kecil; sel lama tetap lebih redup
+    final alpha = (fill.a + 0.25).clamp(0.0, 1.0).toDouble();
+    out.add(
+      CircleMarker(
+        point: LatLng(b.latMid, b.lngMid),
+        radius: _overviewRadiusPx,
+        color: fill.withValues(alpha: alpha),
+        borderColor: Colors.white.withValues(alpha: 0.9),
+        borderStrokeWidth: 1.5,
+      ),
+    );
+  });
+  return out;
+}
+
+/// Lapisan penanda ringkasan. Hanya visual (tidak menangkap ketukan); membaca
+/// zoom kamera sehingga memudar mengikuti gestur/animasi zoom.
+class _OverviewLayer extends StatelessWidget {
+  final List<CircleMarker> circles;
+  const _OverviewLayer(this.circles);
+
+  @override
+  Widget build(BuildContext context) {
+    final opacity = overviewOpacity(MapCamera.of(context).zoom);
+    if (opacity == 0) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: Opacity(opacity: opacity, child: CircleLayer(circles: circles)),
+    );
+  }
 }
 
 /// titik tengah Indonesia untuk tampilan awal nasional
@@ -253,6 +307,7 @@ class _CellMapState extends State<CellMap> with TickerProviderStateMixin {
               userAgentPackageName: 'com.mencarijatidiri.cleanesia',
             ),
             PolygonLayer(polygons: cellPolygons(cells)),
+            _OverviewLayer(overviewCircles(cells)),
             if (_lokasi != null)
               MarkerLayer(
                 markers: [
