@@ -93,6 +93,6 @@ src/lib/               firebase, functions (callable), palette (warna dan label 
 ## Batasan yang diketahui
 
 - Laporan tidak menyimpan nama tempat atau tingkat keyakinan klasifikasi, jadi dashboard menampilkan koordinat dan ID sel.
-- Foto laporan belum disimpan di cloud; kolom foto di detail laporan menampilkan keadaan kosong.
+- Foto laporan diunggah ponsel ke Storage tanpa antrean ulang: bila offline lama atau aplikasi ditutup sebelum selesai, fotonya tidak ada dan detail laporan menampilkan keadaan kosong. Laporan sebelum fitur foto juga tidak punya foto.
 - Tabel Laporan dan Statistik memuat maksimal 2000 laporan terbaru dan menyaring di sisi klien. Bila data melampaui sekitar 5000, penyaringan perlu dipindah ke server.
 - Angka total di Beranda dihitung dari hitungan server dikurangi laporan tersembunyi (hingga 1000).

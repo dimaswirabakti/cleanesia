@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Foto laporan: reports/{reportId}.jpg
+    match /reports/{file} {
+      // Ponsel (anonim) hanya boleh membuat, tidak menimpa atau menghapus.
+      allow create: if request.auth != null
+                    && request.resource.size < 5 * 1024 * 1024
+                    && request.resource.contentType == 'image/jpeg';
+      // Hanya akun dasbor (bukan anonim) yang boleh melihat foto.
+      allow read: if request.auth != null
+                  && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+  }
+}

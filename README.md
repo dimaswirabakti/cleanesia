@@ -39,7 +39,7 @@ Data yang terkumpul dapat dipantau melalui **dasbor web** (peta keparahan, tabel
 
 ## Fitur Utama
 
-- **Deteksi objek sampah di ponsel (offline mode).** Model YOLO26n (TensorFlow Lite) menandai setiap sampah dengan kotak dan mengenali lima jenisnya langsung di perangkat, tanpa mengirim foto ke mana pun dan tanpa koneksi internet.
+- **Deteksi objek sampah di ponsel (offline mode).** Model YOLO26n (TensorFlow Lite) menandai setiap sampah dengan kotak dan mengenali lima jenisnya langsung di perangkat tanpa koneksi internet. Foto baru dikirim ke Firebase Storage setelah laporan dibuat, saat ada koneksi.
 - **Saran tingkat keparahan otomatis.** AI memilihkan satu dari lima tingkat keparahan berdasarkan persentase foto yang tertutup sampah. Pelapor tetap dapat mengubahnya (*human-in-the-loop*), dan sumber keparahan (AI atau manual) ikut tercatat.
 - **Peta sel keparahan.** Laporan digabung menjadi peta yang menandai keparahan terkini per area, dengan warna yang memudar seiring umur laporan dan penanda abu-abu untuk area yang belum terpantau.
 - **Mode offline.** Laporan yang dibuat tanpa sinyal disimpan di antrean lokal dan tersinkron otomatis begitu perangkat kembali daring.
@@ -60,7 +60,7 @@ Arsitektur Cleanesia memisahkan dua lapisan kerja: deteksi yang berjalan di pons
 </p>
 
 1. **Ponsel (offline mode):** foto diambil, model TFLite mendeteksi sampah dan menyarankan keparahan, pengguna mengoreksi bila perlu, lalu laporan masuk ke antrean lokal.
-2. **Sinkronisasi:** saat daring, laporan terkirim otomatis ke Firebase.
+2. **Sinkronisasi:** saat daring, laporan terkirim otomatis ke Firebase dan fotonya diunggah ke Cloud Storage (`reports/{id}.jpg`).
 3. **Server:** Cloud Firestore menyimpan laporan; Cloud Functions memperbarui data per sel dengan keparahan laporan terbaru; aplikasi membaca data sel yang ringan untuk menampilkan peta.
 4. **Dasbor web:** membaca koleksi yang sama langsung dari Firestore. Semua perubahan oleh admin (menyembunyikan laporan, mengubah peran) hanya lewat Cloud Functions *callable* yang memverifikasi peran admin di server; *Security Rules* melarang penulisan langsung ke laporan dan sel.
 
@@ -188,6 +188,7 @@ Deploy aturan, indeks, dan Cloud Functions (agregasi peta serta fungsi admin):
 ```bash
 firebase login
 firebase deploy --only firestore        # firestore.rules dan firestore.indexes.json
+firebase deploy --only storage          # storage.rules (aktifkan Storage di Firebase Console lebih dulu)
 cd functions && npm install && cd ..
 firebase deploy --only functions
 ```
@@ -244,6 +245,7 @@ dashboard/           dasbor web Next.js (lihat dashboard/README.md)
 shared/              geo-fixtures.json: fixture acuan untuk logika grid sel
 test/                tes Flutter (paritas geo)
 firestore.rules      Security Rules
+storage.rules        Security Rules Cloud Storage (foto laporan)
 firestore.indexes.json  indeks komposit
 assets/ docs/        model, gambar, dan dokumentasi
 ```
@@ -265,7 +267,6 @@ cd dashboard && pnpm test:run              # paritas geo (TS) dan palet warna
 ## Rencana Pengembangan
 
 - Kalibrasi ulang batas keparahan dengan foto lapangan di pantai.
-- Penyimpanan foto laporan di cloud.
 - Pengayaan dataset lapangan, terutama kelas Styrofoam dan Jaring.
 
 ---
