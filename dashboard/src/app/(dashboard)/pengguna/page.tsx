@@ -6,6 +6,7 @@ import { useUsers } from "@/hooks/useUsers";
 import { setUserRole } from "@/lib/functions";
 import { ErrorNotice, TableSkeleton } from "@/components/StateNotice";
 import type { AppUser, UserRole } from "@/lib/types";
+import { pesanError } from "@/lib/errorMessage";
 
 const ROLE_BADGE: Record<UserRole, { label: string; className: string }> = {
   superadmin: { label: "Super Admin", className: "bg-ink text-white" },
@@ -42,7 +43,7 @@ function PenggunaContent() {
     } catch (e) {
       setNotice({
         ok: false,
-        text: (e as Error).message || "Gagal mengubah peran.",
+        text: pesanError(e, "Gagal mengubah peran."),
       });
     } finally {
       setBusy(null);

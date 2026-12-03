@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { setReportHidden } from "@/lib/functions";
 import type { Report } from "@/lib/types";
+import { pesanError } from "@/lib/errorMessage";
 
 const PRESETS = [
   "Data uji coba / pengembang",
@@ -35,7 +36,7 @@ export function ModerationPanel({
       setReason("");
       onChanged();
     } catch (e) {
-      setError((e as Error).message || "Gagal memproses permintaan.");
+      setError(pesanError(e, "Gagal memproses permintaan."));
     } finally {
       setBusy(false);
     }

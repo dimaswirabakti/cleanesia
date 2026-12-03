@@ -1,4 +1,5 @@
 /** Komponen kecil bersama untuk keadaan gagal-muat dan memuat. */
+import { pesanError } from "@/lib/errorMessage";
 
 export function ErrorNotice({
   what,
@@ -17,7 +18,7 @@ export function ErrorNotice({
         Muat ulang halaman atau coba lagi nanti.
       </div>
       <div className='mt-1 break-words font-mono text-caption opacity-80'>
-        {error.message}
+        {pesanError(error, error.message)}
       </div>
     </div>
   );
