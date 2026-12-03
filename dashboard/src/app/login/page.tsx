@@ -8,6 +8,7 @@ import {
   registerWithEmail,
 } from "@/lib/auth";
 import Image from "next/image";
+import { pesanError } from "@/lib/errorMessage";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export default function LoginPage() {
       else await registerWithEmail(email, password, displayName.trim());
       router.replace("/beranda");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Terjadi kesalahan.");
+      setError(pesanError(e, "Terjadi kesalahan. Coba lagi."));
     } finally {
       setBusy(false);
     }
@@ -44,7 +45,7 @@ export default function LoginPage() {
       await signInWithGoogle();
       router.replace("/beranda");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal masuk dengan Google.");
+      setError(pesanError(e, "Gagal masuk dengan Google."));
     } finally {
       setBusy(false);
     }
