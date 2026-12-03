@@ -3,13 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cleanesia/app.dart';
 
 void main() {
-  testWidgets('Beranda menampilkan judul & tombol laporan', (
+  testWidgets('Landing menampilkan tombol Mulai & Pelajari', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const CleanesiaApp());
 
-    // HomeMapScreen tampil
-    expect(find.text('Cleanesia'), findsOneWidget);
-    expect(find.text('Laporkan Sampah'), findsOneWidget);
+    expect(find.text('Mulai Sekarang'), findsOneWidget);
+    expect(find.text('Pelajari Lebih Lanjut'), findsOneWidget);
   });
 }

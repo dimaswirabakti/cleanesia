@@ -1,6 +1,8 @@
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/logo-no-text.png"
+  # ikon persegi, tanpa transparansi; sudut dibulatkan oleh sistem (jangan dibulatkan di gambar)
+  image_path: "assets/images/app-icon.png"
+  remove_alpha_ios: true
   adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/images/logo-no-text.png"
+  adaptive_icon_foreground: "assets/images/app-icon-foreground.png"
